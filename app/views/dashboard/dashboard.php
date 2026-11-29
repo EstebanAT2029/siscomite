@@ -68,7 +68,10 @@ require __DIR__ . "/../layout/header.php";
             </div>
             <h4 class="mb-1">Reporte de Actas</h4>
             <p class="text-muted">Reporte en Excel por Zona</p>
-            <a href="index.php?url=reportes/general-excel" class="btn btn-panel-blue w-100">Generar Reporte</a>
+            <a href="index.php?url=reportes/general"
+                class="btn btn-panel-blue w-100">
+                Generar Reporte
+            </a>
         </div>
     </div>
 

@@ -7,6 +7,7 @@ class ReporteModel
     public function __construct()
     {
         $this->db = Database::getConnection();
+        $this->db->set_charset("utf8mb4");
     }
 
     /**
@@ -238,12 +239,16 @@ class ReporteModel
     }
 
     /**
-     * REPORTE GENERAL (MISMO SQL, SOLO FILTRO POR ZONA)
+     * REPORTE GENERAL DE ACTAS
+     * FILTRADO POR ZONA Y RANGO DE FECHAS
      */
-    public function reporteGeneral($idZona)
-    {
+    public function reporteGeneral(
+        $idZona,
+        $fechaInicio = null,
+        $fechaFin = null
+    ) {
         $sql = "
-            SELECT 
+            SELECT
                 d.cadena AS Cadena,
                 CONCAT(u.apellidos, ' ', u.nombres) AS Oficial_Riesgos,
                 a.nombre_agencia AS Agencia,
@@ -254,6 +259,10 @@ class ReporteModel
                 DATE_FORMAT(c.fecha, '%d/%m/%Y') AS Fecha,
                 cc.codigo AS Criterio,
                 ds.descripcion AS Resolucion,
+
+                cd.descripcion AS Criterio_Denegado,
+                co.descripcion AS Criterio_Observado,
+
                 d.observaciones AS Comentarios,
                 CONCAT(op.apellidos, ' ', op.nombres) AS Oficial_Proponente,
                 d.correlativo AS Num_Acta,
@@ -269,30 +278,93 @@ class ReporteModel
                 rv.predio_texto AS Predio_RV
 
             FROM comite c
-            JOIN detalle_comite d ON d.id_comite = c.id
-            JOIN agencia a ON a.id = d.id_agencia
-            JOIN decision ds ON ds.id = d.id_decision
-            JOIN usuarios u ON u.id = c.id_usuario
+
+            JOIN detalle_comite d
+                ON d.id_comite = c.id
+
+            JOIN agencia a
+                ON a.id = d.id_agencia
+
+            JOIN decision ds
+                ON ds.id = d.id_decision
+
+            JOIN usuarios u
+                ON u.id = c.id_usuario
 
             LEFT JOIN oficiales_negocios op
                 ON op.id = d.id_oficial_proponente
 
             LEFT JOIN criterios_comite cc
                 ON cc.id = d.id_criterio
-            LEFT JOIN riesgo_vinculado rv 
+
+            LEFT JOIN criterios_denegado cd
+                ON cd.id = d.id_criterio_denegado
+
+            LEFT JOIN criterios_observado co
+                ON co.id = d.id_criterio_observado
+
+            LEFT JOIN riesgo_vinculado rv
                 ON rv.id_detalle_comite = d.id
 
             WHERE a.id_zona = ?
+        ";
 
+        // Parámetros iniciales: zona activa
+        $params = [(int)$idZona];
+        $types = "i";
+
+        // Aplicar rango de fechas cuando se proporcionen ambas fechas
+        if (!empty($fechaInicio) && !empty($fechaFin)) {
+
+            if (
+                !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaInicio) ||
+                !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaFin)
+            ) {
+                throw new Exception("Formato de fecha inválido.");
+            }
+
+            if ($fechaInicio > $fechaFin) {
+                throw new Exception(
+                    "La fecha inicial no puede ser mayor que la fecha final."
+                );
+            }
+
+            $sql .= "
+                AND c.fecha BETWEEN ? AND ?
+            ";
+
+            $params[] = $fechaInicio;
+            $params[] = $fechaFin;
+            $types .= "ss";
+        }
+
+        $sql .= "
             ORDER BY c.fecha DESC, d.id ASC
         ";
 
         $stmt = $this->db->prepare($sql);
-        $stmt->bind_param("i", $idZona);
-        $stmt->execute();
 
-        return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        if (!$stmt) {
+            throw new Exception(
+                "Error preparando reporte general: " . $this->db->error
+            );
+        }
+
+        $stmt->bind_param($types, ...$params);
+
+        if (!$stmt->execute()) {
+            throw new Exception(
+                "Error ejecutando reporte general: " . $stmt->error
+            );
+        }
+
+        $resultado = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $stmt->close();
+
+        return $resultado;
     }
+
         /**
      * CONTAR REGISTROS PARA PAGINACIÓN
      * (MISMO FILTRO QUE reportePorAgencia)

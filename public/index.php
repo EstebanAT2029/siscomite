@@ -183,6 +183,10 @@ if ($uri === "reportes") {
     requireLogin();
     return (new ReporteController())->index();
 }
+if ($uri === "reportes/general") {
+    requireLogin();
+    return (new ReporteController())->formularioReporteGeneral();
+}
 if ($uri === "reportes/general-excel") {
     requireLogin();
     return (new ReporteController())->reporteGeneralExcel();
@@ -196,11 +200,6 @@ if ($uri === "reportes/listar") {
 if ($uri === "reportes/excel") {
     requireLogin();
     return (new ReporteController())->excel();
-}
-
-if ($uri === "reportes/general-excel") {
-    requireLogin();
-    return (new ReporteController())->reporteGeneralExcel();
 }
 
 /* ======================================

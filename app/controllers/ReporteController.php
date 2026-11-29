@@ -63,59 +63,299 @@ class ReporteController
     }
 
     /**
-     * REPORTE GENERAL EXCEL (FILTRADO POR ZONA)
+     * REPORTE GENERAL EXCEL
+     * FILTRADO POR ZONA ACTIVA Y RANGO OBLIGATORIO
      */
     public function reporteGeneralExcel()
     {
         requireLogin();
 
-        // 🔐 Zona del usuario
-        $idZona = $_SESSION["zona_activa"]["id"];
-
-        $data = $this->model->reporteGeneral($idZona);
-
-        if (empty($data)) {
-            echo "No hay datos para exportar.";
-            return;
+        if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+            http_response_code(405);
+            exit("Método no permitido.");
         }
 
-        // 1. Crear Excel
-        $spreadsheet = new Spreadsheet();
-        $sheet       = $spreadsheet->getActiveSheet();
+        $idZona = (int)($_SESSION["zona_activa"]["id"] ?? 0);
 
-        // 2. Encabezados
+        $fechaInicio = trim($_POST["fecha_inicio"] ?? "");
+        $fechaFin = trim($_POST["fecha_fin"] ?? "");
+
+        // Validar zona
+        if ($idZona <= 0) {
+            http_response_code(403);
+            exit("No existe una zona activa.");
+        }
+
+        // Validar fechas obligatorias
+        if ($fechaInicio === "" || $fechaFin === "") {
+            http_response_code(400);
+            exit("Debe seleccionar ambas fechas.");
+        }
+
+        // Validar formato real de fechas
+        $inicio = DateTime::createFromFormat('!Y-m-d', $fechaInicio);
+        $fin = DateTime::createFromFormat('!Y-m-d', $fechaFin);
+
+        if (
+            !$inicio ||
+            !$fin ||
+            $inicio->format('Y-m-d') !== $fechaInicio ||
+            $fin->format('Y-m-d') !== $fechaFin
+        ) {
+            http_response_code(400);
+            exit("El formato de las fechas no es válido.");
+        }
+
+        // Validar rango
+        if ($fechaInicio > $fechaFin) {
+            http_response_code(400);
+            exit("La fecha inicial no puede ser posterior a la fecha final.");
+        }
+
+        // Obtener información
+        $data = $this->model->reporteGeneral(
+            $idZona,
+            $fechaInicio,
+            $fechaFin
+        );
+
+        if (empty($data)) {
+            http_response_code(404);
+            exit("No existen registros para la zona y el periodo seleccionado.");
+        }
+
+        /*
+        * Por ahora conservamos la exportación actual.
+        * En la siguiente fase aplicaremos el nuevo diseño ejecutivo.
+        */
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $sheet->setTitle("Reporte Detallado");
+
         $headers = array_keys($data[0]);
+
         $sheet->fromArray($headers, null, 'A1');
 
-        // 3. Datos
         $row = 2;
+
         foreach ($data as $fila) {
+
             $values = [];
+
             foreach ($headers as $h) {
-                $values[] = $fila[$h];
+                $values[] = $fila[$h] ?? "";
             }
+
             $sheet->fromArray($values, null, 'A' . $row);
+
             $row++;
         }
 
-        // 4. Nombre del archivo
-        $filename = "Reporte_General_Comite_" . date("Ymd_His") . ".xlsx";
+        /* =====================================================
+        FORMATO EJECUTIVO - REPORTE GENERAL DE ACTAS
+        ===================================================== */
 
-        // 5. Headers HTTP
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header("Content-Disposition: attachment; filename=\"$filename\"");
-        header('Cache-Control: max-age=0');
-        header('Expires: 0');
-        header('Pragma: public');
+        $ultimaFila = $row - 1;
+        $ultimaColumna = $sheet->getHighestColumn();
 
-        // 6. Limpiar buffer
-        if (ob_get_length()) {
+        // Color institucional
+        $verde = '08785F';
+        $blanco = 'FFFFFF';
+        $grisBorde = 'B7C9C3';
+        $grisAlterno = 'F2F7F5';
+
+        // 1. ENCABEZADO VERDE
+        $sheet->getStyle("A1:{$ultimaColumna}1")->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'color' => ['rgb' => $blanco],
+                'size' => 10,
+                'name' => 'Arial'
+            ],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => $verde]
+            ],
+            'alignment' => [
+                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                'wrapText' => true
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    'color' => ['rgb' => $blanco]
+                ]
+            ]
+        ]);
+
+        // Altura del encabezado
+        $sheet->getRowDimension(1)->setRowHeight(32);
+
+
+        // 2. FORMATO GENERAL DE LA TABLA
+        if ($ultimaFila >= 2) {
+
+            $rangoDatos = "A2:{$ultimaColumna}{$ultimaFila}";
+
+            $sheet->getStyle($rangoDatos)->applyFromArray([
+                'font' => [
+                    'name' => 'Arial',
+                    'size' => 10,
+                    'color' => ['rgb' => '263238']
+                ],
+                'alignment' => [
+                    'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                    'wrapText' => true
+                ],
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                        'color' => ['rgb' => $grisBorde]
+                    ]
+                ]
+            ]);
+
+            // Filas alternadas
+            for ($i = 2; $i <= $ultimaFila; $i++) {
+
+                if ($i % 2 == 0) {
+
+                    $sheet->getStyle("A{$i}:{$ultimaColumna}{$i}")
+                        ->getFill()
+                        ->setFillType(
+                            \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID
+                        );
+
+                    $sheet->getStyle("A{$i}:{$ultimaColumna}{$i}")
+                        ->getFill()
+                        ->getStartColor()
+                        ->setRGB($grisAlterno);
+                }
+
+            }
+
+            // Altura de filas
+            for ($i = 2; $i <= $ultimaFila; $i++) {
+                $sheet->getRowDimension($i)->setRowHeight(25);
+            }
+
+        }
+
+
+        // 3. ANCHOS DE COLUMNAS
+        foreach (range('A', $ultimaColumna) as $columna) {
+            $sheet->getColumnDimension($columna)->setAutoSize(true);
+        }
+
+        // Evitar columnas excesivamente anchas
+        $anchos = [
+            'A' => 13, // Cadena
+            'B' => 25, // Oficial Riesgos
+            'C' => 22, // Agencia
+            'D' => 13, // DNI
+            'E' => 25, // Cliente
+            'F' => 12, // Tipo cliente
+            'G' => 16, // Monto
+            'H' => 15, // Fecha
+            'I' => 22, // Criterio
+            'J' => 16, // Resolución
+            'K' => 25, // Criterio denegado
+            'L' => 25, // Criterio observado
+            'M' => 40, // Comentarios
+            'N' => 25, // Oficial proponente
+            'O' => 13, // Número acta
+            'P' => 13, // DNI RV
+            'Q' => 25, // Nombres RV
+            'R' => 20, // Parentesco
+            'S' => 18, // RV domicilio
+            'T' => 35, // Domicilio RV
+            'U' => 18, // RV actividad
+            'V' => 35, // Actividad RV
+            'W' => 18, // RV predio
+            'X' => 35  // Predio RV
+        ];
+
+        foreach ($anchos as $columna => $ancho) {
+            $sheet->getColumnDimension($columna)->setWidth($ancho);
+        }
+
+
+        // 4. FORMATO DE MONTOS
+        foreach ($headers as $indice => $encabezado) {
+
+            if ($encabezado === 'Monto') {
+
+                $columnaMonto = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($indice + 1);
+
+                $sheet->getStyle(
+                    "{$columnaMonto}2:{$columnaMonto}{$ultimaFila}"
+                )->getNumberFormat()->setFormatCode('#,##0.00');
+            }
+
+        }
+
+
+        // 5. FILTROS AUTOMÁTICOS
+        $sheet->setAutoFilter("A1:{$ultimaColumna}{$ultimaFila}");
+
+        // 6. INMOVILIZAR ENCABEZADO
+        $sheet->freezePane('A2');
+
+        // 7. CONFIGURACIÓN DE IMPRESIÓN
+        $sheet->getPageSetup()
+            ->setOrientation(
+                \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE
+            );
+
+        $sheet->getPageSetup()
+            ->setPaperSize(
+                \PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A3
+            );
+
+        $sheet->getPageSetup()->setFitToWidth(1);
+        $sheet->getPageSetup()->setFitToHeight(0);
+
+        $sheet->getPageSetup()->setFitToPage(true);
+
+        $sheet->getPageMargins()->setTop(0.4);
+        $sheet->getPageMargins()->setBottom(0.4);
+        $sheet->getPageMargins()->setLeft(0.25);
+        $sheet->getPageMargins()->setRight(0.25);
+
+        $filename = "Reporte_General_Comite_" .
+            date("Ymd_His") . ".xlsx";
+
+        // Limpiar buffers antes de enviar el archivo
+        while (ob_get_level() > 0) {
             ob_end_clean();
         }
 
-        // 7. Descargar
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header("Content-Disposition: attachment; filename=\"$filename\"");
+        header('Cache-Control: max-age=0');
+
         $writer = new Xlsx($spreadsheet);
         $writer->save('php://output');
+
+        $spreadsheet->disconnectWorksheets();
+
         exit;
+    }
+    /**
+     * FORMULARIO DEL REPORTE GENERAL
+     */
+    public function formularioReporteGeneral()
+    {
+        requireLogin();
+
+        if (empty($_SESSION["zona_activa"]["id"])) {
+            http_response_code(403);
+            exit("No tiene una zona activa.");
+        }
+
+        require __DIR__ . "/../views/reportes/reporte_general.php";
     }
 }
