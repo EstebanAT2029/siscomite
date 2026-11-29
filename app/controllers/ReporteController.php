@@ -120,8 +120,25 @@ class ReporteController
         );
 
         if (empty($data)) {
+
             http_response_code(404);
-            exit("No existen registros para la zona y el periodo seleccionado.");
+
+            header('Content-Type: application/json; charset=utf-8');
+
+            echo json_encode([
+                "success" => false,
+                "icon" => "info",
+                "title" => "Sin registros",
+                "message" => "No se encontraron actas registradas en la zona "
+                    . ($_SESSION["zona_activa"]["nombre"] ?? "")
+                    . " durante el periodo "
+                    . date("d/m/Y", strtotime($fechaInicio))
+                    . " al "
+                    . date("d/m/Y", strtotime($fechaFin))
+                    . ". Verifique las fechas o seleccione otro periodo."
+            ], JSON_UNESCAPED_UNICODE);
+
+            exit;
         }
 
         /*

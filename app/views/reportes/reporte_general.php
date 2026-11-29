@@ -55,8 +55,7 @@ $zonaNombre = $_SESSION["zona_activa"]["nombre"] ?? "Zona no definida";
                 </div>
 
                 <hr>
-
-                <!-- RANGO DE FECHAS -->
+                <!-- PERIODO Y ACCIONES -->
                 <div class="mb-3">
 
                     <h5 class="fw-semibold mb-3">
@@ -64,11 +63,11 @@ $zonaNombre = $_SESSION["zona_activa"]["nombre"] ?? "Zona no definida";
                         Periodo del reporte
                     </h5>
 
-                    <div class="row g-3">
+                    <div class="row g-3 align-items-end">
 
-                        <div class="col-md-6">
-
-                            <label for="fecha_inicio" class="form-label">
+                        <!-- FECHA INICIO -->
+                        <div class="col-lg-4 col-md-5">
+                            <label for="fecha_inicio" class="form-label fw-semibold">
                                 Fecha de inicio <span class="text-danger">*</span>
                             </label>
 
@@ -79,12 +78,11 @@ $zonaNombre = $_SESSION["zona_activa"]["nombre"] ?? "Zona no definida";
                                 name="fecha_inicio"
                                 required
                             >
-
                         </div>
 
-                        <div class="col-md-6">
-
-                            <label for="fecha_fin" class="form-label">
+                        <!-- FECHA FIN -->
+                        <div class="col-lg-4 col-md-5">
+                            <label for="fecha_fin" class="form-label fw-semibold">
                                 Fecha de fin <span class="text-danger">*</span>
                             </label>
 
@@ -95,69 +93,58 @@ $zonaNombre = $_SESSION["zona_activa"]["nombre"] ?? "Zona no definida";
                                 name="fecha_fin"
                                 required
                             >
+                        </div>
 
+                        <!-- BOTONES A LA DERECHA -->
+                        <div class="col-lg-4 col-md-12">
+                            <div class="d-flex gap-2">
+
+                                <button
+                                    type="submit"
+                                    id="btnGenerarReporte"
+                                    class="btn btn-success flex-fill"
+                                >
+                                    <i class="bi bi-file-earmark-excel me-1"></i>
+                                    Generar Excel
+                                </button>
+
+                                <a
+                                    href="index.php?url=dashboard"
+                                    class="btn btn-secondary flex-fill"
+                                >
+                                    <i class="bi bi-x-circle me-1"></i>
+                                    Cancelar
+                                </a>
+
+                            </div>
                         </div>
 
                     </div>
 
-                    <div class="form-text mt-2">
+                    <small class="text-muted d-block mt-2">
+                        <i class="bi bi-info-circle me-1"></i>
                         Seleccione obligatoriamente ambas fechas para generar el reporte.
+                    </small>
+
+                    <div class="mt-3">
+                        <span class="text-muted small">
+                            <i class="bi bi-file-earmark-excel text-success me-1"></i>
+                            Formato de salida: Microsoft Excel (.xlsx)
+                        </span>
                     </div>
 
                 </div>
 
                 <hr>
-
-                <!-- FORMATO -->
-                <div class="mb-4">
-
-                    <label class="form-label fw-semibold">
-                        Formato de salida
-                    </label>
-
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-file-earmark-excel-fill text-success fs-4"></i>
-
-                        <div>
-                            <div class="fw-semibold">Microsoft Excel (.xlsx)</div>
-                            <small class="text-muted">
-                                Reporte detallado de actas y riesgos vinculados.
-                            </small>
-                        </div>
-                    </div>
-
-                </div>
-
-                <!-- BOTONES -->
-                <div class="d-flex flex-wrap gap-2">
-
-                    <button
-                        type="submit"
-                        id="btnGenerarReporte"
-                        class="btn btn-success px-4"
-                    >
-                        <i class="bi bi-file-earmark-excel me-1"></i>
-                        Generar Excel
-                    </button>
-
-                    <a
-                        href="index.php?url=dashboard"
-                        class="btn btn-secondary px-4"
-                    >
-                        <i class="bi bi-x-circle me-1"></i>
-                        Cancelar
-                    </a>
-
-                </div>
-
             </form>
 
         </div>
     </div>
 
 </div>
-
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
+
 document.addEventListener("DOMContentLoaded", function () {
 
     const formulario = document.getElementById("formReporteGeneral");
@@ -165,40 +152,66 @@ document.addEventListener("DOMContentLoaded", function () {
     const fechaFin = document.getElementById("fecha_fin");
     const boton = document.getElementById("btnGenerarReporte");
 
-    // La fecha final no puede ser anterior a la inicial
+    const textoOriginal = boton.innerHTML;
+
+    // Validación de fechas
     fechaInicio.addEventListener("change", function () {
 
         fechaFin.min = this.value;
 
         if (fechaFin.value && fechaFin.value < this.value) {
             fechaFin.value = "";
-        }
 
+            Swal.fire({
+                icon: "warning",
+                title: "Validación",
+                text: "La fecha final no puede ser anterior a la fecha inicial.",
+                confirmButtonText: "Entendido"
+            });
+        }
     });
 
-    // La fecha inicial no puede superar la final
     fechaFin.addEventListener("change", function () {
 
         fechaInicio.max = this.value;
 
+        if (fechaInicio.value && fechaInicio.value > this.value) {
+            fechaInicio.value = "";
+
+            Swal.fire({
+                icon: "warning",
+                title: "Validación",
+                text: "La fecha inicial no puede ser posterior a la fecha final.",
+                confirmButtonText: "Entendido"
+            });
+        }
     });
 
-    formulario.addEventListener("submit", function (e) {
+    // Generación del Excel sin abandonar la página
+    formulario.addEventListener("submit", async function (e) {
+
+        e.preventDefault();
 
         if (!fechaInicio.value || !fechaFin.value) {
 
-            e.preventDefault();
-
-            alert("Debe seleccionar la fecha inicial y la fecha final.");
+            Swal.fire({
+                icon: "warning",
+                title: "Validación",
+                text: "Debe ingresar la fecha de inicio y la fecha de fin.",
+                confirmButtonText: "Entendido"
+            });
 
             return;
         }
 
         if (fechaInicio.value > fechaFin.value) {
 
-            e.preventDefault();
-
-            alert("La fecha inicial no puede ser posterior a la fecha final.");
+            Swal.fire({
+                icon: "warning",
+                title: "Validación",
+                text: "La fecha inicial no puede ser posterior a la fecha final.",
+                confirmButtonText: "Entendido"
+            });
 
             return;
         }
@@ -208,6 +221,98 @@ document.addEventListener("DOMContentLoaded", function () {
         boton.innerHTML =
             '<span class="spinner-border spinner-border-sm me-2"></span>' +
             'Generando reporte...';
+
+        try {
+
+            const respuesta = await fetch(formulario.action, {
+                method: "POST",
+                body: new FormData(formulario),
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest"
+                }
+            });
+
+            const contentType =
+                respuesta.headers.get("content-type") || "";
+
+            // Respuesta JSON: sin registros o error
+            if (contentType.includes("application/json")) {
+
+                const resultado = await respuesta.json();
+
+                if (!respuesta.ok || !resultado.success) {
+
+                    Swal.fire({
+                        icon: resultado.icon || "info",
+                        title: resultado.title || "Reporte no disponible",
+                        text: resultado.message ||
+                            "No fue posible generar el reporte.",
+                        confirmButtonText: "Entendido",
+                        confirmButtonColor: "#198754"
+                    });
+
+                    return;
+                }
+            }
+
+            if (!respuesta.ok) {
+                throw new Error("No se pudo generar el archivo Excel.");
+            }
+
+            // Respuesta correcta: archivo Excel
+            const blob = await respuesta.blob();
+
+            const url = window.URL.createObjectURL(blob);
+
+            const enlace = document.createElement("a");
+
+            enlace.href = url;
+
+            const disposicion =
+                respuesta.headers.get("content-disposition") || "";
+
+            const coincidencia = disposicion.match(
+                /filename="?([^";]+)"?/i
+            );
+
+            enlace.download = coincidencia
+                ? coincidencia[1]
+                : "Reporte_General_Comite.xlsx";
+
+            document.body.appendChild(enlace);
+
+            enlace.click();
+
+            enlace.remove();
+
+            window.URL.revokeObjectURL(url);
+
+            Swal.fire({
+                icon: "success",
+                title: "Reporte generado",
+                text: "El archivo Excel se descargó correctamente.",
+                timer: 2200,
+                showConfirmButton: false
+            });
+
+        } catch (error) {
+
+            console.error("Error al generar reporte:", error);
+
+            Swal.fire({
+                icon: "error",
+                title: "Error al generar el reporte",
+                text: "Ocurrió un problema al procesar el archivo. Intente nuevamente.",
+                confirmButtonText: "Entendido"
+            });
+
+        } finally {
+
+            // Restaurar siempre el botón
+            boton.disabled = false;
+            boton.innerHTML = textoOriginal;
+
+        }
 
     });
 
