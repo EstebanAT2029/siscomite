@@ -16,6 +16,23 @@
 <script src="assets/js/global-alerts.js?v=<?php echo time(); ?>"></script>
 <script src="assets/js/app.js?v=<?= time() ?>"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
 
+        const selectorZona = document.getElementById("selectorZona");
+        const formularioZona = document.getElementById("formCambiarZona");
+
+        if (!selectorZona || !formularioZona) return;
+
+        selectorZona.addEventListener("change", function () {
+
+            if (!this.value) return;
+
+            formularioZona.submit();
+
+        });
+
+    });
+</script>
 </body>
 </html>

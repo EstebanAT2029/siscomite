@@ -81,6 +81,19 @@ if ($uri === "login/entrar") return (new AuthController())->login();
 if ($uri === "logout")       return (new AuthController())->logout();
 
 /* ======================================
+   CAMBIAR ZONA ACTIVA
+====================================== */
+if ($uri === "zona/cambiar") {
+    requireLogin();
+
+    if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+        http_response_code(405);
+        exit("Método no permitido.");
+    }
+
+    return (new AuthController())->cambiarZona();
+}
+/* ======================================
    DASHBOARD
 ====================================== */
 if ($uri === "" || $uri === "dashboard") {

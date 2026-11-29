@@ -174,7 +174,61 @@ class AuthController
         $usuario = $user["usuario"];
         require __DIR__ . "/../views/auth/login.php";
     }
+    /* ======================================
+    CAMBIAR ZONA SIN CERRAR SESIÓN
+    ====================================== */
+    public function cambiarZona()
+    {
+        // Verificar sesión activa
+        if (empty($_SESSION["user"]["id"])) {
+            header("Location: index.php?url=login");
+            exit;
+        }
+        // Validar protección CSRF
+        $tokenRecibido = $_POST["csrf_token"] ?? "";
+        $tokenSesion = $_SESSION["csrf_zona"] ?? "";
 
+        if (
+            empty($tokenRecibido) ||
+            empty($tokenSesion) ||
+            !hash_equals($tokenSesion, $tokenRecibido)
+        ) {
+            http_response_code(403);
+            exit("Solicitud no autorizada.");
+        }
+        // Obtener zona solicitada
+        $zonaId = (int)($_POST["zona_id"] ?? 0);
+
+        if ($zonaId <= 0) {
+            $_SESSION["zona_error"] = "Debe seleccionar una zona válida.";
+            header("Location: index.php?url=dashboard");
+            exit;
+        }
+
+        // Validar que la zona esté asignada al usuario
+        $zona = $this->model->zonaPerteneceAUsuario(
+            $_SESSION["user"]["id"],
+            $zonaId
+        );
+
+        if (!$zona) {
+            $_SESSION["zona_error"] = "No tiene autorización para acceder a esta zona.";
+            header("Location: index.php?url=dashboard");
+            exit;
+        }
+
+        // Guardar zona activa en la sesión
+        $_SESSION["zona_activa"] = [
+            "id" => (int)$zona["id"],
+            "nombre" => $zona["nombre"]
+        ];
+
+        $_SESSION["zona_exito"] = "Zona cambiada correctamente.";
+
+        // Regresar al dashboard sin cerrar sesión
+        header("Location: index.php?url=dashboard");
+        exit;
+    }
     /* ======================================
        Cerrar sesión
     ====================================== */

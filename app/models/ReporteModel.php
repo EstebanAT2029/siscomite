@@ -10,53 +10,212 @@ class ReporteModel
     }
 
     /**
-     * REPORTE POR AGENCIA (FILTRADO POR ZONA DEL USUARIO)
+     * REPORTE DE COMITÉS
+     *
+     * Permite filtrar por:
+     * - Agencia
+     * - Una o varias zonas
+     * - Fecha inicio
+     * - Fecha fin
      */
-    public function reportePorAgencia($idAgencia, $idZona)
-    {
-        $sql = "
-            SELECT 
-                d.id AS id_detalle,
-                d.cadena,
-                a.nombre_agencia,
-                d.dni,
-                d.nombres AS cliente,
-                d.monto,
-                c.fecha,
+    public function reportePorAgencia(
+        $idAgencia = null,
+        $zonas = [],
+        $fechaInicio = null,
+        $fechaFin = null
+        ) 
+        {
+            $where = [];
+            $params = [];
+            $types = "";
 
-                CASE d.id_decision
-                    WHEN 1 THEN 'Aprobado'
-                    WHEN 2 THEN 'Observado'
-                    WHEN 3 THEN 'Denegado'
-                    ELSE 'Sin decisión'
-                END AS resolucion,
+            /*
+            |--------------------------------------------------------------------------
+            | FECHA INICIO
+            |--------------------------------------------------------------------------
+            */
+            if (!empty($fechaInicio)) {
 
-                d.observaciones,
+                $where[] = "c.fecha >= ?";
 
-                CONCAT(u.apellidos, ' ', u.nombres) AS usuario_registro,
+                $params[] = $fechaInicio;
 
-                c.id AS id_comite,
-                d.correlativo,
+                $types .= "s";
+            }
 
-                CONCAT(op.apellidos, ' ', op.nombres) AS oficial_proponente
+            /*
+            |--------------------------------------------------------------------------
+            | FECHA FIN
+            |--------------------------------------------------------------------------
+            */
+            if (!empty($fechaFin)) {
 
-            FROM detalle_comite d
-            INNER JOIN comite c ON c.id = d.id_comite
-            INNER JOIN agencia a ON a.id = d.id_agencia
-            INNER JOIN usuarios u ON u.id = c.id_usuario
-            LEFT JOIN oficiales_negocios op ON op.id = d.id_oficial_proponente
+                $where[] = "c.fecha <= ?";
 
-            WHERE d.id_agencia = ?
-              AND a.id_zona = ?
+                $params[] = $fechaFin;
 
-            ORDER BY c.fecha DESC, d.cadena ASC
-        ";
+                $types .= "s";
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | AGENCIA
+            |--------------------------------------------------------------------------
+            */
+            if (!empty($idAgencia)) {
 
-        $stmt = $this->db->prepare($sql);
-        $stmt->bind_param("ii", $idAgencia, $idZona);
-        $stmt->execute();
+                $where[] = "d.id_agencia = ?";
 
-        return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+                $params[] = (int)$idAgencia;
+
+                $types .= "i";
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | ZONAS
+            |--------------------------------------------------------------------------
+            */
+            if (!empty($zonas)) {
+
+                /*
+                * Normalizamos las zonas
+                */
+                $zonas = array_map('intval', $zonas);
+
+                /*
+                * Eliminamos duplicados
+                */
+                $zonas = array_values(array_unique($zonas));
+
+                /*
+                * Generamos:
+                *
+                * ?, ?, ?
+                */
+                $placeholders = implode(
+                    ",",
+                    array_fill(0, count($zonas), "?")
+                );
+                $where[] = "a.id_zona IN ($placeholders)";
+
+                foreach ($zonas as $zona) {
+
+                    $params[] = $zona;
+
+                    $types .= "i";
+                }
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | WHERE
+            |--------------------------------------------------------------------------
+            */
+            $whereSQL = "";
+
+            if (!empty($where)) {
+
+                $whereSQL =
+                    "WHERE " .
+                    implode(" AND ", $where);
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | CONSULTA
+            |--------------------------------------------------------------------------
+            */
+            $sql = "
+
+                SELECT
+                    d.id AS id_detalle,
+                    d.cadena,
+                    a.nombre_agencia,
+                    d.dni,
+                    d.nombres AS cliente,
+                    d.monto,
+
+                    c.fecha,
+                    CASE d.id_decision
+                        WHEN 1 THEN 'Aprobado'
+                        WHEN 2 THEN 'Observado'
+                        WHEN 3 THEN 'Denegado'
+                        ELSE 'Sin decisión'
+                    END AS resolucion,
+                        cd.descripcion AS Criterio_Denegado,
+                        co.descripcion AS Criterio_Observado,
+                        d.observaciones,
+                    CONCAT(
+                        u.apellidos,
+                        ' ',
+                        u.nombres
+                    ) AS usuario_registro,
+                    c.id AS id_comite,
+                    d.correlativo,
+                    CONCAT(
+                        op.apellidos,
+                        ' ',
+                        op.nombres
+                    ) AS oficial_proponente
+                FROM detalle_comite d
+                INNER JOIN comite c
+                    ON c.id = d.id_comite
+                INNER JOIN agencia a
+                    ON a.id = d.id_agencia
+                INNER JOIN usuarios u
+                    ON u.id = c.id_usuario
+                LEFT JOIN oficiales_negocios op
+                    ON op.id = d.id_oficial_proponente
+                $whereSQL
+
+                ORDER BY
+
+                    c.fecha DESC,
+                    a.nombre_agencia ASC,
+                    d.cadena ASC
+            ";
+            /*
+            |--------------------------------------------------------------------------
+            | PREPARAR
+            |--------------------------------------------------------------------------
+            */
+            $stmt = $this->db->prepare($sql);
+
+            if (!$stmt) {
+                throw new Exception(
+                    "Error preparando reportePorAgencia: "
+                    . $this->db->error
+                );
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | BIND PARAMETERS
+            |--------------------------------------------------------------------------
+            */
+            if (!empty($params)) {
+
+                $stmt->bind_param(
+                    $types,
+                    ...$params
+                );
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | EJECUTAR
+            |--------------------------------------------------------------------------
+            */
+            if (!$stmt->execute()) {
+
+                throw new Exception(
+                    "Error ejecutando reportePorAgencia: "
+                    . $stmt->error
+                );
+            }
+            /*
+            |--------------------------------------------------------------------------
+            | RESULTADO
+            |--------------------------------------------------------------------------
+            */
+            return $stmt
+                ->get_result()
+                ->fetch_all(MYSQLI_ASSOC);
     }
 
     /**

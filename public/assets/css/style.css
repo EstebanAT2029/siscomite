@@ -294,5 +294,72 @@
     background: #ccc;
     color: #333;
 }
+/* =====================================
+   SELECTOR DE ZONA - SISCOMITE
+===================================== */
 
+.selector-zona {
+    min-width: 145px;
+    max-width: 180px;
+    height: 40px;
+
+    background-color: #005f46;
+    color: #ffffff;
+
+    border: 2px solid #ffffff;
+    border-radius: 9px;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    padding: 6px 32px 6px 12px;
+
+    cursor: pointer;
+
+    transition: all 0.25s ease;
+}
+
+/* Al pasar el mouse */
+.selector-zona:hover {
+    background-color: #007653;
+    border-color: #ffc107;
+}
+
+/* Cuando recibe el foco */
+.selector-zona:focus {
+    background-color: #005f46;
+    color: #ffffff;
+
+    border-color: #ffc107;
+
+    box-shadow: 0 0 0 0.20rem rgba(255, 193, 7, 0.25);
+
+    outline: none;
+}
+
+/* Opciones del desplegable */
+.selector-zona option {
+    background-color: #ffffff;
+    color: #174b3b;
+    font-weight: 600;
+    padding: 10px;
+}
+
+/* Opción seleccionada */
+.selector-zona option:checked {
+    background-color: #006747;
+    color: #ffffff;
+}
+
+/* =====================================
+   AJUSTE RESPONSIVE
+===================================== */
+
+@media (max-width: 768px) {
+    .selector-zona {
+        min-width: 125px;
+        max-width: 155px;
+        font-size: 12px;
+    }
+}
 
