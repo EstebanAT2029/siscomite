@@ -48,9 +48,70 @@ $zonaNombre = $_SESSION["zona_activa"]["nombre"] ?? "Zona no definida";
 
                     </div>
 
-                    <small class="text-muted">
-                        El reporte incluirá únicamente información de esta zona.
+                    <small class="text-muted d-block mt-2">
+                        La zona activa siempre estará incluida en el reporte.
                     </small>
+
+                    <?php if (!empty($zonasDisponibles)): ?>
+
+                        <div class="mt-3 p-3 border rounded-3 bg-light">
+
+                            <div class="fw-semibold mb-2">
+                                <i class="bi bi-diagram-3 text-primary me-2"></i>
+                                Incluir otras zonas disponibles
+                            </div>
+
+                            <small class="text-muted d-block mb-3">
+                                Seleccione las zonas adicionales que desea incorporar al Excel.
+                                La zona activa se incluirá automáticamente.
+                            </small>
+
+                            <div class="row g-2">
+
+                                <?php foreach ($zonasDisponibles as $zona): ?>
+
+                                    <div class="col-md-4 col-sm-6">
+
+                                        <div class="form-check">
+
+                                            <input
+                                                class="form-check-input"
+                                                type="checkbox"
+                                                name="zonas[]"
+                                                id="zona_<?= (int)$zona['id'] ?>"
+                                                value="<?= (int)$zona['id'] ?>"
+                                            >
+
+                                            <label
+                                                class="form-check-label"
+                                                for="zona_<?= (int)$zona['id'] ?>"
+                                            >
+                                                <?= htmlspecialchars(
+                                                    $zona['nombre'],
+                                                    ENT_QUOTES,
+                                                    'UTF-8'
+                                                ) ?>
+                                            </label>
+
+                                        </div>
+
+                                    </div>
+
+                                <?php endforeach; ?>
+
+                            </div>
+
+                        </div>
+
+                    <?php else: ?>
+
+                        <div class="alert alert-light border mt-3 mb-0 py-2">
+                            <i class="bi bi-info-circle text-primary me-2"></i>
+                            No tiene otras zonas activas asignadas.
+                        </div>
+
+                    <?php endif; ?>
+
 
                 </div>
 
@@ -231,7 +292,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     "X-Requested-With": "XMLHttpRequest"
                 }
             });
-
+                            
             const contentType =
                 respuesta.headers.get("content-type") || "";
 
@@ -258,7 +319,20 @@ document.addEventListener("DOMContentLoaded", function () {
             if (!respuesta.ok) {
                 throw new Error("No se pudo generar el archivo Excel.");
             }
+            
+            if (
+                !contentType.includes(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+            ) {
+                const texto = await respuesta.text();
 
+                console.error("Respuesta inesperada del servidor:", texto);
+
+                throw new Error(
+                    "El servidor no devolvió un archivo Excel válido. Revise la consola."
+                );
+            }              
             // Respuesta correcta: archivo Excel
             const blob = await respuesta.blob();
 

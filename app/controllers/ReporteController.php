@@ -75,22 +75,55 @@ class ReporteController
             exit("Método no permitido.");
         }
 
-        $idZona = (int)($_SESSION["zona_activa"]["id"] ?? 0);
+        $idZonaActiva = (int)($_SESSION["zona_activa"]["id"] ?? 0);
+        $idUsuario = (int)($_SESSION["user"]["id"] ?? 0);
 
         $fechaInicio = trim($_POST["fecha_inicio"] ?? "");
         $fechaFin = trim($_POST["fecha_fin"] ?? "");
 
-        // Validar zona
-        if ($idZona <= 0) {
+        if ($idZonaActiva <= 0 || $idUsuario <= 0) {
             http_response_code(403);
-            exit("No existe una zona activa.");
+            exit("No existe una zona activa o usuario válido.");
         }
 
-        // Validar fechas obligatorias
-        if ($fechaInicio === "" || $fechaFin === "") {
+        // Consultar nuevamente las zonas autorizadas
+        $zonasDisponibles = $this->model->zonasDisponiblesUsuario($idUsuario);
+
+        $zonasAutorizadas = array_map(
+            "intval",
+            array_column($zonasDisponibles, "id")
+        );
+
+        // La zona activa siempre está autorizada para este reporte
+        $zonasAutorizadas[] = $idZonaActiva;
+        $zonasAutorizadas = array_values(array_unique($zonasAutorizadas));
+
+        // Leer las zonas adicionales enviadas desde el formulario
+        $zonasSolicitadas = $_POST["zonas"] ?? [];
+
+        if (!is_array($zonasSolicitadas)) {
             http_response_code(400);
-            exit("Debe seleccionar ambas fechas.");
+            exit("La selección de zonas no es válida.");
         }
+
+        $zonasSolicitadas = array_values(array_unique(array_map(
+            "intval",
+            $zonasSolicitadas
+        )));
+
+        // Rechazar cualquier zona no autorizada
+        foreach ($zonasSolicitadas as $zona) {
+            if ($zona <= 0 || !in_array($zona, $zonasAutorizadas, true)) {
+                http_response_code(403);
+                exit("No tiene autorización para consultar una de las zonas seleccionadas.");
+            }
+        }
+
+        // Siempre incluir la zona activa
+        $zonasSeleccionadas = array_values(array_unique(array_merge(
+            [$idZonaActiva],
+            $zonasSolicitadas
+        )));
 
         // Validar formato real de fechas
         $inicio = DateTime::createFromFormat('!Y-m-d', $fechaInicio);
@@ -114,12 +147,29 @@ class ReporteController
 
         // Obtener información
         $data = $this->model->reporteGeneral(
-            $idZona,
+            $zonasSeleccionadas,
             $fechaInicio,
             $fechaFin
         );
 
         if (empty($data)) {
+
+            // Obtener nombres de todas las zonas seleccionadas
+            $zonasTexto = [];
+
+            $nombreZonas = [
+                $idZonaActiva => $_SESSION["zona_activa"]["nombre"] ?? "Zona activa"
+            ];
+
+            foreach ($zonasDisponibles as $zona) {
+                $nombreZonas[(int)$zona["id"]] = $zona["nombre"];
+            }
+
+            foreach ($zonasSeleccionadas as $idZona) {
+                $zonasTexto[] = $nombreZonas[$idZona] ?? "Zona " . $idZona;
+            }
+
+            $mensajeZonas = implode(", ", $zonasTexto);
 
             http_response_code(404);
 
@@ -129,8 +179,8 @@ class ReporteController
                 "success" => false,
                 "icon" => "info",
                 "title" => "Sin registros",
-                "message" => "No se encontraron actas registradas en la zona "
-                    . ($_SESSION["zona_activa"]["nombre"] ?? "")
+                "message" => "No se encontraron actas registradas en las zonas: "
+                    . $mensajeZonas
                     . " durante el periodo "
                     . date("d/m/Y", strtotime($fechaInicio))
                     . " al "
@@ -140,6 +190,7 @@ class ReporteController
 
             exit;
         }
+
 
         /*
         * Por ahora conservamos la exportación actual.
@@ -361,6 +412,7 @@ class ReporteController
 
         exit;
     }
+
     /**
      * FORMULARIO DEL REPORTE GENERAL
      */
@@ -368,11 +420,28 @@ class ReporteController
     {
         requireLogin();
 
-        if (empty($_SESSION["zona_activa"]["id"])) {
+        $idZonaActiva = (int)($_SESSION["zona_activa"]["id"] ?? 0);
+        $idUsuario = (int)($_SESSION["user"]["id"] ?? 0);
+
+        if ($idZonaActiva <= 0 || $idUsuario <= 0) {
             http_response_code(403);
-            exit("No tiene una zona activa.");
+            exit("No tiene una zona activa o usuario válido.");
         }
+
+        $zonaNombre = $_SESSION["zona_activa"]["nombre"] ?? "Zona no definida";
+
+        // Obtener zonas asignadas y activas del usuario
+        $zonasDisponibles = $this->model->zonasDisponiblesUsuario($idUsuario);
+
+        // La zona activa no debe repetirse en los checkboxes
+        $zonasDisponibles = array_values(array_filter(
+            $zonasDisponibles,
+            function ($zona) use ($idZonaActiva) {
+                return (int)$zona["id"] !== $idZonaActiva;
+            }
+        ));
 
         require __DIR__ . "/../views/reportes/reporte_general.php";
     }
+
 }

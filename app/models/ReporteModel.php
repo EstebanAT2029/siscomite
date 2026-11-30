@@ -192,10 +192,21 @@ class ReporteModel
             */
             if (!empty($params)) {
 
-                $stmt->bind_param(
-                    $types,
-                    ...$params
-                );
+                // Enlazar parámetros correctamente por referencia
+                $bindParams = [];
+                $bindParams[] = $types;
+
+                foreach ($params as $key => $valor) {
+                    $bindParams[] = &$params[$key];
+                }
+
+                if (!call_user_func_array([$stmt, "bind_param"], $bindParams)) {
+                    throw new Exception(
+                        "Error enlazando parámetros del reporte: " . $stmt->error
+                    );
+                }
+
+                unset($bindParams);
             }
             /*
             |--------------------------------------------------------------------------
@@ -237,16 +248,57 @@ class ReporteModel
 
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
+    /* =====================================================
+    ZONAS ASIGNADAS AL USUARIO
+    Solo asignaciones activas
+    ===================================================== */
+    public function zonasDisponiblesUsuario($idUsuario)
+    {
+        $sql = "
+            SELECT
+                z.id,
+                z.nombre
+            FROM usuario_zona uz
+            INNER JOIN zonas z
+                ON z.id = uz.id_zona
+            WHERE uz.id_usuario = ?
+            AND uz.estado = 1
+            ORDER BY z.nombre ASC
+        ";
 
-    /**
-     * REPORTE GENERAL DE ACTAS
-     * FILTRADO POR ZONA Y RANGO DE FECHAS
-     */
+        $stmt = $this->db->prepare($sql);
+
+        if (!$stmt) {
+            throw new Exception(
+                "Error consultando zonas del usuario: " . $this->db->error
+            );
+        }
+
+        $stmt->bind_param("i", $idUsuario);
+        $stmt->execute();
+
+        $resultado = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        return $resultado;
+    }
+    /* =====================================================
+    REPORTE GENERAL DE ACTAS
+    FILTRADO POR UNA O VARIAS ZONAS
+    ===================================================== */
     public function reporteGeneral(
-        $idZona,
+        $zonas,
         $fechaInicio = null,
         $fechaFin = null
     ) {
+        $zonas = array_values(array_unique(array_map('intval', $zonas)));
+
+        if (empty($zonas) || in_array(0, $zonas, true)) {
+            throw new Exception("Debe seleccionar al menos una zona válida.");
+        }
+
+        $placeholders = implode(",", array_fill(0, count($zonas), "?"));
+
         $sql = "
             SELECT
                 d.cadena AS Cadena,
@@ -259,14 +311,11 @@ class ReporteModel
                 DATE_FORMAT(c.fecha, '%d/%m/%Y') AS Fecha,
                 cc.codigo AS Criterio,
                 ds.descripcion AS Resolucion,
-
                 cd.descripcion AS Criterio_Denegado,
                 co.descripcion AS Criterio_Observado,
-
                 d.observaciones AS Comentarios,
                 CONCAT(op.apellidos, ' ', op.nombres) AS Oficial_Proponente,
                 d.correlativo AS Num_Acta,
-
                 rv.dni AS DNI_RV,
                 CONCAT(rv.apellidos, ' ', rv.nombres) AS Nombres_RV,
                 rv.grado_consanguinidad AS Parentesco,
@@ -278,42 +327,31 @@ class ReporteModel
                 rv.predio_texto AS Predio_RV
 
             FROM comite c
-
-            JOIN detalle_comite d
+            INNER JOIN detalle_comite d
                 ON d.id_comite = c.id
-
-            JOIN agencia a
+            INNER JOIN agencia a
                 ON a.id = d.id_agencia
-
-            JOIN decision ds
+            INNER JOIN decision ds
                 ON ds.id = d.id_decision
-
-            JOIN usuarios u
+            INNER JOIN usuarios u
                 ON u.id = c.id_usuario
-
             LEFT JOIN oficiales_negocios op
                 ON op.id = d.id_oficial_proponente
-
             LEFT JOIN criterios_comite cc
                 ON cc.id = d.id_criterio
-
             LEFT JOIN criterios_denegado cd
                 ON cd.id = d.id_criterio_denegado
-
             LEFT JOIN criterios_observado co
                 ON co.id = d.id_criterio_observado
-
             LEFT JOIN riesgo_vinculado rv
                 ON rv.id_detalle_comite = d.id
 
-            WHERE a.id_zona = ?
+            WHERE a.id_zona IN ($placeholders)
         ";
 
-        // Parámetros iniciales: zona activa
-        $params = [(int)$idZona];
-        $types = "i";
+        $params = $zonas;
+        $types = str_repeat("i", count($zonas));
 
-        // Aplicar rango de fechas cuando se proporcionen ambas fechas
         if (!empty($fechaInicio) && !empty($fechaFin)) {
 
             if (
@@ -329,18 +367,14 @@ class ReporteModel
                 );
             }
 
-            $sql .= "
-                AND c.fecha BETWEEN ? AND ?
-            ";
+            $sql .= " AND c.fecha BETWEEN ? AND ?";
 
             $params[] = $fechaInicio;
             $params[] = $fechaFin;
             $types .= "ss";
         }
 
-        $sql .= "
-            ORDER BY c.fecha DESC, d.id ASC
-        ";
+        $sql .= " ORDER BY c.fecha DESC, a.nombre_agencia ASC, d.id ASC";
 
         $stmt = $this->db->prepare($sql);
 
@@ -364,6 +398,8 @@ class ReporteModel
 
         return $resultado;
     }
+
+
 
         /**
      * CONTAR REGISTROS PARA PAGINACIÓN
