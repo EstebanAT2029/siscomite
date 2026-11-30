@@ -362,4 +362,107 @@
         font-size: 12px;
     }
 }
+/* Tabla de mantenimiento de actas */
+.tabla-actas-contenedor {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.tabla-actas {
+    width: 100% !important;
+    table-layout: fixed;
+    margin-bottom: 0;
+    font-size: 12px;
+    border-collapse: collapse;
+}
+
+.tabla-actas th,
+.tabla-actas td {
+    padding: 9px 6px !important;
+    vertical-align: middle;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+/* DNI */
+.tabla-actas th:nth-child(1),
+.tabla-actas td:nth-child(1) {
+    width: 7%;
+}
+
+/* Nombres */
+.tabla-actas th:nth-child(2),
+.tabla-actas td:nth-child(2) {
+    width: 11%;
+}
+
+/* Fecha */
+.tabla-actas th:nth-child(3),
+.tabla-actas td:nth-child(3) {
+    width: 7%;
+}
+
+/* Monto */
+.tabla-actas th:nth-child(4),
+.tabla-actas td:nth-child(4) {
+    width: 7%;
+}
+
+/* Observaciones */
+.tabla-actas th:nth-child(5),
+.tabla-actas td:nth-child(5) {
+    width: 13%;
+}
+
+/* Correlativo */
+.tabla-actas th:nth-child(6),
+.tabla-actas td:nth-child(6) {
+    width: 6%;
+}
+
+/* Agencia */
+.tabla-actas th:nth-child(7),
+.tabla-actas td:nth-child(7) {
+    width: 7%;
+}
+
+/* Cadena */
+.tabla-actas th:nth-child(8),
+.tabla-actas td:nth-child(8) {
+    width: 7%;
+}
+
+/* Resolución */
+.tabla-actas th:nth-child(9),
+.tabla-actas td:nth-child(9) {
+    width: 8%;
+}
+
+/* Oficial de riesgos */
+.tabla-actas th:nth-child(10),
+.tabla-actas td:nth-child(10) {
+    width: 9%;
+}
+
+/* Oficial proponente */
+.tabla-actas th:nth-child(11),
+.tabla-actas td:nth-child(11) {
+    width: 9%;
+}
+
+/* Acciones */
+.tabla-actas th:nth-child(12),
+.tabla-actas td:nth-child(12) {
+    width: 9%;
+    text-align: center;
+}
+
+/* Botones de acciones */
+.tabla-actas td:nth-child(12) .btn {
+    padding: 5px 7px;
+    margin: 2px 0;
+    font-size: 11px;
+}
 

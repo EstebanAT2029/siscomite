@@ -289,7 +289,28 @@ if ($uri === "api/oficiales-zona") {
     requireLogin();
     return (new ResumenComiteController())->oficialesZona();
 }
+/* ======================================
+   MANTENIMIENTO DE ACTAS
+====================================== */
 
+if ($uri === "mantenimiento-actas") {
+    requireLogin();
+    return (new MantenimientoActasController())->index();
+}
+
+if ($uri === "mantenimiento-actas/editar") {
+    requireLogin();
+    return (new MantenimientoActasController())->editar();
+}
+
+if ($uri === "mantenimiento-actas/actualizar") {
+    requireLogin();
+    return (new MantenimientoActasController())->actualizar();
+}
+if ($uri === "mantenimiento-actas/buscar") {
+    requireLogin();
+    return (new MantenimientoActasController())->buscarAjax();
+}
 /* ======================================
    404
 ====================================== */

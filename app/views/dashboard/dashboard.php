@@ -75,16 +75,24 @@ require __DIR__ . "/../layout/header.php";
         </div>
     </div>
 
-    <!-- Mantenimiento Acta -->
+    <!-- Mantenimiento Actas -->
     <div class="col-md-3">
         <div class="panel-card p-4 text-center">
             <div class="icon-box icon-dark">
                 <i class="bi bi-file-earmark-text-fill"></i>
             </div>
-            <h4 class="mb-1">Mantenimiento Actas</h4>
-            <p class="text-muted">Buscar, editar y reemitir actas</p>
-            <a href="#modalEnConstruccion" class="btn btn-panel-cyan w-100" data-bs-toggle="modal">Gestionar</a>
 
+            <h4 class="mb-1">Mantenimiento Actas</h4>
+
+            <p class="text-muted">
+                Buscar, editar y reemitir actas
+            </p>
+
+            <a href="index.php?url=mantenimiento-actas"
+            class="btn btn-panel-cyan w-100">
+                <i class="bi bi-pencil-square me-1"></i>
+                Gestionar
+            </a>
         </div>
     </div>
 
