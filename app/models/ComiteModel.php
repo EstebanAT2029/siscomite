@@ -61,10 +61,32 @@ class ComiteModel
 
     public function getById($id)
     {
-        $sql = "SELECT * FROM comite WHERE id = ?";
+        $sql = "
+            SELECT
+                c.*,
+                CONCAT(u.apellidos, ' ', u.nombres) AS usuario_registro
+            FROM comite c
+            LEFT JOIN usuarios u
+                ON u.id = c.id_usuario
+            WHERE c.id = ?
+            LIMIT 1
+        ";
+
         $stmt = $this->db->prepare($sql);
+
+        if (!$stmt) {
+            throw new Exception(
+                "Error preparando consulta del comité: " . $this->db->error
+            );
+        }
+
         $stmt->bind_param("i", $id);
         $stmt->execute();
-        return $stmt->get_result()->fetch_assoc();
+
+        $resultado = $stmt->get_result()->fetch_assoc();
+
+        $stmt->close();
+
+        return $resultado ?: false;
     }
 }

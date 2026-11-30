@@ -158,12 +158,18 @@ class ComiteActaController
         $of2     = $this->oficialModel->getById($d0["id_oficial_participante2"]);
         $jefe    = $this->jefeModel->getById($d0["id_jefe_agencia"]);
 
-        // nombres
+        // NOMBRES DE LOS PARTICIPANTES Y REGISTRADOR ORIGINAL
         $nombreProponente = trim(($ofProp0["apellidos"] ?? "") . " " . ($ofProp0["nombres"] ?? ""));
         $of1_nombre       = trim(($of1["apellidos"] ?? "") . " " . ($of1["nombres"] ?? ""));
         $of2_nombre       = trim(($of2["apellidos"] ?? "") . " " . ($of2["nombres"] ?? ""));
         $jefe_nombre      = trim(($jefe["apellidos"] ?? "") . " " . ($jefe["nombres"] ?? ""));
-        $riesgo_nombre    = trim($_SESSION["user"]["apellidos"] . " " . $_SESSION["user"]["nombres"]);
+
+        // Recuperar siempre al usuario que registró originalmente el comité
+        $riesgo_nombre = trim($comite["usuario_registro"] ?? "");
+
+        if ($riesgo_nombre === "") {
+            $riesgo_nombre = "No identificado";
+        }
 
         $fechaLarga = $this->convertirFechaLarga($comite["fecha"]);
         
